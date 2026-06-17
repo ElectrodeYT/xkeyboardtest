@@ -146,11 +146,43 @@ static const KeyDef layout[] = {
     {"LEFT", "Lt",  15.5f, 5.25f, U,    U},
     {"DOWN", "Dn",  16.5f, 5.25f, U,    U},
     {"RGHT", "Rt",  17.5f, 5.25f, U,    U},
+
+    /* numeric keypad (labels are layout-independent, so forced) */
+    {"NMLK", "Num", 19.0f, 1.25f, U,    U},
+    {"KPDV", "/",   20.0f, 1.25f, U,    U},
+    {"KPMU", "*",   21.0f, 1.25f, U,    U},
+    {"KPSU", "-",   22.0f, 1.25f, U,    U},
+    {"KP7",  "7",   19.0f, 2.25f, U,    U},
+    {"KP8",  "8",   20.0f, 2.25f, U,    U},
+    {"KP9",  "9",   21.0f, 2.25f, U,    U},
+    {"KPAD", "+",   22.0f, 2.25f, U,    2.0f},
+    {"KP4",  "4",   19.0f, 3.25f, U,    U},
+    {"KP5",  "5",   20.0f, 3.25f, U,    U},
+    {"KP6",  "6",   21.0f, 3.25f, U,    U},
+    {"KP1",  "1",   19.0f, 4.25f, U,    U},
+    {"KP2",  "2",   20.0f, 4.25f, U,    U},
+    {"KP3",  "3",   21.0f, 4.25f, U,    U},
+    {"KPEN", "Ent", 22.0f, 4.25f, U,    2.0f},
+    {"KP0",  "0",   19.0f, 5.25f, 2.0f, U},
+    {"KPDL", ".",   21.0f, 5.25f, U,    U},
 };
 
 #define NKEYS  ((int)(sizeof(layout) / sizeof(layout[0])))
-#define KBD_UNITS_W 18.5f
-#define KBD_UNITS_H 6.25f
+
+/* Overall keyboard extent in key units, derived from the table so the
+ * layout stays the single source of truth: add or move keys and the
+ * window scales itself, no constants to keep in sync. */
+static void kbd_extent(float *uw, float *uh)
+{
+    int i;
+    *uw = *uh = 0.0f;
+    for (i = 0; i < NKEYS; i++) {
+        float r = layout[i].x + layout[i].w;
+        float b = layout[i].y + layout[i].h;
+        if (r > *uw) *uw = r;
+        if (b > *uh) *uh = b;
+    }
+}
 
 /* Per-physical-key runtime state.
  *
@@ -485,7 +517,7 @@ static void redraw(App *a)
 {
     XWindowAttributes wa;
     int W, H, margin = 14, statush = 30;
-    float scale;
+    float scale, units_w, units_h;
     int kx, ky, i, ndown = 0;
     char status[256];
 
@@ -494,10 +526,14 @@ static void redraw(App *a)
     H = wa.height;
     ensure_buffer(a, W, H);
 
-    /* scale the keyboard to fit, leaving room for the status bar */
+    kbd_extent(&units_w, &units_h);
+
+    /* scale to fit, leaving room for the status bar, then centre the
+     * board so any slack is shared between the sides rather than dumped
+     * on the right */
     {
-        float sw = (W - 2 * margin) / KBD_UNITS_W;
-        float sh = (H - 2 * margin - statush) / KBD_UNITS_H;
+        float sw = (W - 2 * margin) / units_w;
+        float sh = (H - 2 * margin - statush) / units_h;
         scale = sw < sh ? sw : sh;
         if (scale < 8) scale = 8;
     }
@@ -505,8 +541,10 @@ static void redraw(App *a)
     /* background */
     fill(a, rgb(24, 36, 40), 0, 0, W, H);
 
-    kx = margin;
-    ky = margin;
+    kx = (W - (int)(units_w * scale)) / 2;
+    ky = (H - statush - (int)(units_h * scale)) / 2;
+    if (kx < margin) kx = margin;
+    if (ky < margin) ky = margin;
 
     for (i = 0; i < NKEYS; i++) {
         const KeyDef *d = &layout[i];
@@ -668,7 +706,7 @@ int main(void)
     swa.event_mask = KeyPressMask | KeyReleaseMask | ExposureMask |
                      StructureNotifyMask;
     a.win = XCreateWindow(a.dpy, RootWindow(a.dpy, a.screen),
-                          0, 0, 900, 320, 0, a.depth, InputOutput,
+                          0, 0, 1100, 340, 0, a.depth, InputOutput,
                           a.visual, CWBackPixel | CWEventMask, &swa);
 
     XStoreName(a.dpy, a.win, "xkeyboardtest");
