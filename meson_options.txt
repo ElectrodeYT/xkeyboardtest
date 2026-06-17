@@ -1,0 +1,3 @@
+option('xft', type : 'feature', value : 'auto',
+  description : 'Use Xft for Unicode text rendering (adds fontconfig/freetype). '
+              + 'When disabled, fall back to a pure-Xorg core X11 font.')
